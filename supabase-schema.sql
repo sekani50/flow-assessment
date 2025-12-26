@@ -8,6 +8,21 @@ CREATE TABLE IF NOT EXISTS profiles (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc', NOW())
 );
 
+-- Create referrals table to track referral relationships
+CREATE TABLE IF NOT EXISTS referrals (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  referrer_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  referred_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  points_awarded INTEGER DEFAULT 25,
+  status TEXT DEFAULT 'pending', -- 'pending', 'completed', 'failed'
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc', NOW()),
+  UNIQUE(referred_id) -- Each user can only be referred once
+);
+
+-- Index for faster lookups
+CREATE INDEX IF NOT EXISTS idx_referrals_referrer_id ON referrals(referrer_id);
+CREATE INDEX IF NOT EXISTS idx_referrals_referred_id ON referrals(referred_id);
+
 -- Create daily_claims table to track daily reward claims
 CREATE TABLE IF NOT EXISTS daily_claims (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,

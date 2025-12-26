@@ -21,7 +21,7 @@ export interface PointTransaction {
   id: string
   user_id: string
   points: number
-  transaction_type: 'daily_reward' | 'reclaim_claim' | 'redeem' | string
+      transaction_type: 'daily_reward' | 'reclaim_claim' | 'redeem' | 'referral' | string
   description: string | null
   created_at: string
 }
@@ -34,6 +34,15 @@ export interface ReclaimClaim {
   status: 'pending' | 'approved' | 'rejected'
   created_at: string
   updated_at: string
+}
+
+export interface Referral {
+  id: string
+  referrer_id: string
+  referred_id: string
+  points_awarded: number
+  status: 'pending' | 'completed' | 'failed'
+  created_at: string
 }
 
 // Database helper types
@@ -59,6 +68,11 @@ export type Database = {
         Row: ReclaimClaim
         Insert: Omit<ReclaimClaim, 'id' | 'created_at' | 'updated_at'>
         Update: Partial<Omit<ReclaimClaim, 'id' | 'created_at' | 'updated_at'>>
+      }
+      referrals: {
+        Row: Referral
+        Insert: Omit<Referral, 'id' | 'created_at'>
+        Update: Partial<Omit<Referral, 'id' | 'created_at'>>
       }
     }
     Functions: {

@@ -2,6 +2,7 @@ import PointsBalance from "./PointsBalance";
 import DailyStreak from "./DailyStreak";
 import TopToolSpotlight from "./TopToolSpotlight";
 import SuccessModal from "./SuccessModal";
+import { useReferralStats } from "../hooks/useReferrals";
 import { useMemo, useState } from "react";
 
 interface EarnPointsSectionProps {
@@ -21,6 +22,8 @@ function EarnPointsSection({
     points: number;
     message: string;
   } | null>(null);
+  
+  const { data: referralStats } = useReferralStats(userId);
 
   const referralLink = useMemo(() => {
     const origin = window.location.origin;
@@ -180,11 +183,15 @@ function EarnPointsSection({
         <div className="w-full p-3">
           <div className="grid grid-cols-2 gap-4 mb-6">
             <div className="text-center">
-              <div className="text-4xl font-bold text-purple-600 mb-1">0</div>
+              <div className="text-4xl font-bold text-purple-600 mb-1">
+                {referralStats?.totalReferrals ?? 0}
+              </div>
               <div className="text-sm text-gray-600">Referrals</div>
             </div>
             <div className="text-center">
-              <div className="text-4xl font-bold text-purple-600 mb-1">0</div>
+              <div className="text-4xl font-bold text-purple-600 mb-1">
+                {referralStats?.totalPointsEarned ?? 0}
+              </div>
               <div className="text-sm text-gray-600">Points Earned</div>
             </div>
           </div>

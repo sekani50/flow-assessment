@@ -1,9 +1,12 @@
-import { useState, FormEvent } from 'react'
+import { useState, FormEvent, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import flowvaLogo from '../assets/flowva_logo.png'
 import { signInSchema, signUpSchema } from '../lib/validation'
+import { useAwardReferralPoints } from '../hooks/useReferrals'
 
 function AuthPage() {
+  const [searchParams] = useSearchParams()
   const [isSignUp, setIsSignUp] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -16,6 +19,10 @@ function AuthPage() {
     password?: string
     fullName?: string
   }>({})
+  const awardReferralMutation = useAwardReferralPoints()
+
+  // Get referral code from URL
+  const referralCode = searchParams.get('ref')
 
   const handleAuth = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -36,9 +43,9 @@ function AuthPage() {
         if (!validationResult.success) {
           const errors: { email?: string; password?: string; fullName?: string } =
             {}
-          validationResult.error.errors.forEach((err) => {
-            if (err.path[0]) {
-              errors[err.path[0] as keyof typeof errors] = err.message
+          validationResult.error.issues.forEach((issue) => {
+            if (issue.path[0]) {
+              errors[issue.path[0] as keyof typeof errors] = issue.message
             }
           })
           setValidationErrors(errors)
@@ -53,9 +60,9 @@ function AuthPage() {
 
         if (!validationResult.success) {
           const errors: { email?: string; password?: string } = {}
-          validationResult.error.errors.forEach((err) => {
-            if (err.path[0]) {
-              errors[err.path[0] as keyof typeof errors] = err.message
+          validationResult.error.issues.forEach((issue) => {
+            if (issue.path[0]) {
+              errors[issue.path[0] as keyof typeof errors] = issue.message
             }
           })
           setValidationErrors(errors)
@@ -83,6 +90,20 @@ function AuthPage() {
             .from('profiles')
             .update({ full_name: fullName } as never)
             .eq('id', data.user.id)
+
+          //? Award referral points if referral code exists
+          if (referralCode && referralCode !== data.user.id) {
+            try {
+              await awardReferralMutation.mutateAsync({
+                referrerId: referralCode,
+                referredUserId: data.user.id,
+              })
+            } catch (referralError) {
+              // Log error but don't block signup
+              console.error('Error awarding referral points:', referralError)
+              // You can optionally show a message here if needed
+            }
+          }
 
           setMessage('Account created! Please check your email to verify your account.')
         }
