@@ -34,11 +34,11 @@ See `supabase-schema.sql` for the required database tables and policies.
    VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
    ```
 
-## Cloudinary Setup
+## Test Login Credentials
 
-Screenshots for Reclaim claims are uploaded to Cloudinary. The upload function is configured with:
-- Cloud name: `*******`
-- Upload preset: `*******`
+If the Supabase free email limit is reached, you can use these test credentials to sign in:
 
-The function automatically handles image uploads and returns the secure URL which is stored in the database.
+- **Email**: `p.reemidris1@gmail.com`
+- **Password**: `12345678`
+
 
