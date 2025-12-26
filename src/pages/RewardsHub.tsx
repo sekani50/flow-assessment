@@ -17,7 +17,7 @@ function RewardsHub() {
   useEffect(() => {
     fetchUserData();
 
-    // Listen for auth changes
+    //? Listen for auth changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(() => {
@@ -43,7 +43,7 @@ function RewardsHub() {
 
       setUser(currentUser);
 
-      // Fetch user profile with points
+      //? Fetch user profile with points
       const { data: profileData, error: profileError } = await supabase
         .from("profiles")
         .select("*")
@@ -119,7 +119,7 @@ function RewardsHub() {
       <Sidebar user={user} />
       <div className="flex-1 ml-64 p-8">
         <div className="container mx-auto">
-          <div className="sticky top-0 w-full bg-white mb-8">
+          <div className="sticky top-0 z-10 w-full bg-gray-50 mb-8">
             <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 mb-2">
               Rewards Hub
             </h1>

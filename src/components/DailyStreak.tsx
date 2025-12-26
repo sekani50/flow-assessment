@@ -227,7 +227,7 @@ function DailyStreak({ userId, onPointsUpdate }: DailyStreakProps) {
         <button
           onClick={handleClaimDaily}
           disabled={claimedToday || loading}
-          className={`w-full py-3 px-4 rounded-lg font-semibold transition-colors ${
+          className={`w-full py-3 px-4 rounded-3xl font-semibold transition-colors ${
             claimedToday
               ? "bg-gray-200 text-gray-500 cursor-not-allowed"
               : "bg-purple-600 text-white hover:bg-purple-700"

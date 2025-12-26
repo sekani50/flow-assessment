@@ -32,7 +32,7 @@ function AuthPage() {
         if (signUpError) throw signUpError
 
         if (data.user) {
-          // Update profile with full name
+          //? Update profile with full name
           await supabase
             .from('profiles')
             .update({ full_name: fullName } as never)

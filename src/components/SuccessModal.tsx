@@ -1,12 +1,12 @@
 interface SuccessModalProps {
-  isOpen: boolean
-  onClose: () => void
-  points: number
-  message: string
+  isOpen: boolean;
+  onClose: () => void;
+  points: number;
+  message: string;
 }
 
 function SuccessModal({ isOpen, onClose, points, message }: SuccessModalProps) {
-  if (!isOpen) return null
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -15,7 +15,12 @@ function SuccessModal({ isOpen, onClose, points, message }: SuccessModalProps) {
           onClick={onClose}
           className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
         >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            className="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -44,8 +49,12 @@ function SuccessModal({ isOpen, onClose, points, message }: SuccessModalProps) {
             </div>
           </div>
 
-          <h2 className="text-2xl font-bold text-purple-600 mb-2">Level Up! 🎉</h2>
-          <div className="text-4xl font-bold text-purple-600 mb-4">+{points} Points</div>
+          <h2 className="text-2xl font-bold text-purple-600 mb-2">
+            Level Up! 🎉
+          </h2>
+          <div className="text-4xl font-bold text-purple-600 mb-4">
+            +{points} Points
+          </div>
 
           <div className="flex justify-center gap-2 mb-4">
             <span className="text-2xl">⭐</span>
@@ -64,8 +73,7 @@ function SuccessModal({ isOpen, onClose, points, message }: SuccessModalProps) {
         </div>
       </div>
     </div>
-  )
+  );
 }
 
-export default SuccessModal
-
+export default SuccessModal;

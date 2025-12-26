@@ -130,7 +130,7 @@ function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
             </span>
           </div>
 
-          {/* Abstract Icon - Top Right */}
+      
           <div className="absolute top-3 right-3 w-12 h-12 bg-blue-900 rounded-full flex items-center justify-center">
             <div className="grid grid-cols-2 gap-0.5 w-8 h-8">
               <div className="bg-pink-500 rounded-tl"></div>
@@ -186,7 +186,7 @@ function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
               href="https://reclaim.ai"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 bg-purple-600 text-white py-2.5 px-4 rounded-lg font-semibold hover:bg-purple-700 transition-colors text-center text-sm flex items-center justify-center gap-2"
+              className="flex-1 bg-purple-600 text-white py-2.5 px-4 rounded-3xl font-semibold hover:bg-purple-700 transition-colors text-center text-sm flex items-center justify-center gap-2"
             >
               <svg
                 className="w-5 h-5"
@@ -206,7 +206,7 @@ function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
             <button
               onClick={() => setShowModal(true)}
               disabled={hasClaimed || loading}
-              className={`flex-1 py-2.5 px-4 rounded-lg font-semibold transition-colors text-sm flex items-center justify-center gap-2 ${
+              className={`flex-1 py-2.5 px-4 rounded-3xl font-semibold transition-colors text-sm flex items-center justify-center gap-2 ${
                 hasClaimed
                   ? 'bg-purple-400 text-white cursor-not-allowed'
                   : 'bg-gradient-to-r from-pink-500 to-purple-600 text-white hover:from-pink-600 hover:to-purple-700'
