@@ -1,7 +1,6 @@
-import { useState, useEffect, ChangeEvent } from 'react'
-import { supabase } from '../lib/supabase'
-import { uploadFile } from '../lib/cloudinary'
-import type { ReclaimClaim, Profile } from '../types/database'
+import { useState, ChangeEvent } from 'react'
+import { useReclaimClaimStatus, useSubmitReclaimClaim } from '../hooks/useReclaimClaim'
+import { reclaimClaimSchema } from '../lib/validation'
 
 interface TopToolSpotlightProps {
   userId: string
@@ -9,113 +8,65 @@ interface TopToolSpotlightProps {
 }
 
 function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
-  const [hasClaimed, setHasClaimed] = useState(false)
-  const [loading, setLoading] = useState(false)
   const [showModal, setShowModal] = useState(false)
   const [email, setEmail] = useState('')
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [validationErrors, setValidationErrors] = useState<{
+    email?: string
+    screenshotFile?: string
+  }>({})
 
-  useEffect(() => {
-    checkClaimStatus()
-  }, [userId])
-
-  const checkClaimStatus = async () => {
-    try {
-      const { data, error: fetchError } = await supabase
-        .from('reclaim_claims')
-        .select('*')
-        .eq('user_id', userId)
-        .in('status', ['pending', 'approved'])
-        .single()
-
-      if (fetchError && fetchError.code !== 'PGRST116') {
-        throw fetchError
-      }
-
-      const claimData = data as ReclaimClaim | null
-      setHasClaimed(!!claimData && claimData.status === 'approved')
-    } catch (err) {
-      console.error('Error checking claim status:', err)
-    }
-  }
+  const { data: hasClaimed = false } = useReclaimClaimStatus(userId)
+  const submitClaimMutation = useSubmitReclaimClaim()
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
       setScreenshotFile(file)
+      if (validationErrors.screenshotFile) {
+        setValidationErrors((prev) => ({ ...prev, screenshotFile: undefined }))
+      }
     }
   }
 
   const handleSubmitClaim = async () => {
-    if (!email || !screenshotFile) {
-      setError('Please fill in all fields')
+    setValidationErrors({})
+
+    if (!screenshotFile) {
+      setValidationErrors({
+        screenshotFile: 'Screenshot is required',
+      })
       return
     }
 
-    try {
-      setLoading(true)
-      setError(null)
+    // Validate form data with zod
+    const validationResult = reclaimClaimSchema.safeParse({
+      email,
+      screenshotFile,
+    })
 
-      // Upload screenshot to Cloudinary
-      const screenshotUrl = await uploadFile(screenshotFile, 'image')
-
-      if (!screenshotUrl) {
-        setError('Failed to upload screenshot. Please try again.')
-        setLoading(false)
-        return
-      }
-
-      // Create claim record
-      const { error: claimError } = await supabase
-        .from('reclaim_claims')
-        .insert({
-          user_id: userId,
-          email: email,
-          screenshot_url: screenshotUrl,
-          status: 'approved', // Auto-approve for now, can be changed to 'pending' for manual review
-        } as never)
-
-      if (claimError) throw claimError
-
-      // Add transaction
-      const { error: transactionError } = await supabase
-        .from('point_transactions')
-        .insert({
-          user_id: userId,
-          points: 50,
-          transaction_type: 'reclaim_claim',
-          description: 'Reclaim.ai sign-up reward',
-        } as never)
-
-      if (transactionError) throw transactionError
-
-      // Update profile points
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('points')
-        .eq('id', userId)
-        .single()
-
-      if (profile) {
-        const profileData = profile as Profile
-        await supabase
-          .from('profiles')
-          .update({ points: (profileData.points || 0) + 50 } as never)
-          .eq('id', userId)
-      }
-
-      setHasClaimed(true)
-      setShowModal(false)
-      setEmail('')
-      setScreenshotFile(null)
-      onPointsUpdate()
-    } catch (err) {
-      console.error('Error submitting claim:', err)
-      setError(err instanceof Error ? err.message : 'An error occurred')
-    } finally {
-      setLoading(false)
+    if (!validationResult.success) {
+      const errors: { email?: string; screenshotFile?: string } = {}
+      validationResult.error.issues.forEach((issue) => {
+        if (issue.path[0]) {
+          errors[issue.path[0] as keyof typeof errors] = issue.message
+        }
+      })
+      setValidationErrors(errors)
+      return
     }
+
+    submitClaimMutation.mutate(
+      { userId, email, screenshotFile },
+      {
+        onSuccess: () => {
+          setShowModal(false)
+          setEmail('')
+          setScreenshotFile(null)
+          onPointsUpdate()
+        },
+      }
+    )
   }
 
   return (
@@ -205,7 +156,7 @@ function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
             </a>
             <button
               onClick={() => setShowModal(true)}
-              disabled={hasClaimed || loading}
+              disabled={hasClaimed || submitClaimMutation.isPending}
               className={`flex-1 py-2.5 px-4 rounded-3xl font-semibold transition-colors text-sm flex items-center justify-center gap-2 ${
                 hasClaimed
                   ? 'bg-purple-400 text-white cursor-not-allowed'
@@ -239,9 +190,9 @@ function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
               <button
                 onClick={() => {
                   setShowModal(false)
-                  setError(null)
                   setEmail('')
                   setScreenshotFile(null)
+                  setValidationErrors({})
                 }}
                 className="text-gray-400 hover:text-gray-600"
               >
@@ -277,10 +228,20 @@ function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (validationErrors.email) {
+                      setValidationErrors((prev) => ({ ...prev, email: undefined }))
+                    }
+                  }}
                   placeholder="user@example.com"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                    validationErrors.email ? 'border-red-300' : 'border-gray-300'
+                  }`}
                 />
+                {validationErrors.email && (
+                  <p className="mt-1 text-sm text-red-600">{validationErrors.email}</p>
+                )}
               </div>
 
               <div>
@@ -291,13 +252,24 @@ function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
                   type="file"
                   accept="image/*"
                   onChange={handleFileChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                    validationErrors.screenshotFile
+                      ? 'border-red-300'
+                      : 'border-gray-300'
+                  }`}
                 />
+                {validationErrors.screenshotFile && (
+                  <p className="mt-1 text-sm text-red-600">
+                    {validationErrors.screenshotFile}
+                  </p>
+                )}
               </div>
 
-              {error && (
+              {submitClaimMutation.isError && (
                 <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                  {error}
+                  {submitClaimMutation.error instanceof Error
+                    ? submitClaimMutation.error.message
+                    : 'An error occurred'}
                 </div>
               )}
 
@@ -305,9 +277,9 @@ function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
                 <button
                   onClick={() => {
                     setShowModal(false)
-                    setError(null)
                     setEmail('')
                     setScreenshotFile(null)
+                    setValidationErrors({})
                   }}
                   className="flex-1 py-3 px-4 bg-gray-200 text-gray-700 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
                 >
@@ -315,10 +287,10 @@ function TopToolSpotlight({ userId, onPointsUpdate }: TopToolSpotlightProps) {
                 </button>
                 <button
                   onClick={handleSubmitClaim}
-                  disabled={loading || !email || !screenshotFile}
+                  disabled={submitClaimMutation.isPending || !email || !screenshotFile}
                   className="flex-1 py-3 px-4 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {loading ? 'Submitting...' : 'Submit Claim'}
+                  {submitClaimMutation.isPending ? 'Submitting...' : 'Submit Claim'}
                 </button>
               </div>
             </div>

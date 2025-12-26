@@ -1,6 +1,7 @@
 import PointsBalance from "./PointsBalance";
 import DailyStreak from "./DailyStreak";
 import TopToolSpotlight from "./TopToolSpotlight";
+import SuccessModal from "./SuccessModal";
 import { useMemo, useState } from "react";
 
 interface EarnPointsSectionProps {
@@ -15,6 +16,11 @@ function EarnPointsSection({
   onPointsUpdate,
 }: EarnPointsSectionProps) {
   const [copied, setCopied] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successModalData, setSuccessModalData] = useState<{
+    points: number;
+    message: string;
+  } | null>(null);
 
   const referralLink = useMemo(() => {
     const origin = window.location.origin;
@@ -31,6 +37,11 @@ function EarnPointsSection({
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
+  const handleDailyStreakSuccess = (points: number, message: string) => {
+    setSuccessModalData({ points, message });
+    setShowSuccessModal(true);
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex items-center gap-2 mb-4">
@@ -44,7 +55,11 @@ function EarnPointsSection({
       <div className="bg-white rounded-lg p-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <PointsBalance points={points} />
-          <DailyStreak userId={userId} onPointsUpdate={onPointsUpdate} />
+          <DailyStreak
+            userId={userId}
+            onPointsUpdate={onPointsUpdate}
+            onSuccess={handleDailyStreakSuccess}
+          />
           <TopToolSpotlight userId={userId} onPointsUpdate={onPointsUpdate} />
         </div>
       </div>
@@ -60,7 +75,7 @@ function EarnPointsSection({
         <div className="bg-white hover:border border-purple-600 hover:-translate-y-2 transition-all duration-300 rounded-lg p-6">
           <div className="flex items-center gap-2 mb-3">
             <svg
-              className="w-6 bg-purple-50 rounded-lg p-1 h-6 text-purple-600"
+              className="w-8 bg-purple-50 rounded-lg p-1 h-8 text-purple-600"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -87,7 +102,7 @@ function EarnPointsSection({
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <svg
-                className="w-6 h-6 bg-purple-50 rounded-lg p-1 text-purple-600"
+                className="w-8 h-8 bg-purple-50 rounded-lg p-1 text-purple-600"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -99,18 +114,17 @@ function EarnPointsSection({
                   d="M8.684 13.342C8.885 12.938 9 12.482 9 12c0-.482-.115-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
                 />
               </svg>
-              <h3 className="text-lg font-semibold text-gray-900">
+             <div>
+             <h3 className="text-lg font-semibold text-gray-900">
                 Share Your Stack
               </h3>
+              <p className="text-zinc-500">Earn 25+ points</p>
+             </div>
             </div>
             <span className="text-purple-600 font-semibold">Earn +25 pts</span>
           </div>
           <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="Share your tool stack"
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-            />
+            <p className="flex-1 px-4 py-2">Share your tool stack</p>
             <button className="bg-purple-50 text-purple-600 px-6 py-2 rounded-lg font-semibold hover:bg-purple-700 transition-colors flex items-center gap-2">
               <svg
                 className="w-5 h-5"
@@ -280,6 +294,18 @@ function EarnPointsSection({
           </div>
         </div>
       </div>
+
+      {successModalData && (
+        <SuccessModal
+          isOpen={showSuccessModal}
+          onClose={() => {
+            setShowSuccessModal(false);
+            setSuccessModalData(null);
+          }}
+          points={successModalData.points}
+          message={successModalData.message}
+        />
+      )}
     </div>
   );
 }

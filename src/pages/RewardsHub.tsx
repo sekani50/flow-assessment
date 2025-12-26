@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
-import type { Profile } from "../types/database";
+import { useProfile, useUpdateProfile } from "../hooks/useProfile";
 import Sidebar from "../components/Sidebar";
 import LoadingSpinner from "../components/LoadingSpinner";
 import EarnPointsSection from "../components/EarnPointsSection";
@@ -9,69 +9,41 @@ import RedeemRewardsSection from "../components/RedeemRewardsSection";
 
 function RewardsHub() {
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"earn" | "redeem">("earn");
 
+  const { data: profile, isLoading: profileLoading, error: profileError } = useProfile(user?.id);
+  const updateProfileMutation = useUpdateProfile();
+
   useEffect(() => {
-    fetchUserData();
+    fetchUser();
 
     //? Listen for auth changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(() => {
-      fetchUserData();
+      fetchUser();
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  const fetchUserData = async () => {
+  const fetchUser = async () => {
     try {
       setLoading(true);
-      setError(null);
 
       const {
         data: { user: currentUser },
       } = await supabase.auth.getUser();
 
       if (!currentUser) {
-        setError("User not authenticated");
+        setLoading(false);
         return;
       }
 
       setUser(currentUser);
-
-      //? Fetch user profile with points
-      const { data: profileData, error: profileError } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", currentUser.id)
-        .single();
-
-      if (profileError) throw profileError;
-
-      // If profile doesn't exist, create one
-      if (!profileData) {
-        const { data: newProfile, error: createError } = await supabase
-          .from("profiles")
-          .insert({
-            id: currentUser.id,
-            email: currentUser.email || null,
-            points: 0,
-          } as never)
-          .select()
-          .single();
-
-        if (createError) throw createError;
-        setProfile(newProfile);
-      } else {
-        setProfile(profileData);
-      }
     } catch (err) {
-      console.error("Error fetching user data:", err);
-      setError(err instanceof Error ? err.message : "An error occurred");
+      console.error("Error fetching user:", err);
     } finally {
       setLoading(false);
     }
@@ -79,28 +51,18 @@ function RewardsHub() {
 
   const handlePointsUpdate = async () => {
     if (!user) return;
-
-    // Refetch profile to get updated points
-    const { data: updatedProfile, error } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .single();
-
-    if (!error && updatedProfile) {
-      setProfile(updatedProfile);
-    }
+    updateProfileMutation.mutate({ userId: user.id });
   };
 
-  if (loading) {
+  if (loading || profileLoading) {
     return <LoadingSpinner />;
   }
 
-  if (error) {
+  if (profileError) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-lg">
-          {error}
+          {profileError instanceof Error ? profileError.message : "An error occurred"}
         </div>
       </div>
     );

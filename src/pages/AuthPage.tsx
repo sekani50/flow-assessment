@@ -1,6 +1,7 @@
 import { useState, FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import flowvaLogo from '../assets/flowva_logo.png'
+import { signInSchema, signUpSchema } from '../lib/validation'
 
 function AuthPage() {
   const [isSignUp, setIsSignUp] = useState(false)
@@ -10,14 +11,59 @@ function AuthPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [validationErrors, setValidationErrors] = useState<{
+    email?: string
+    password?: string
+    fullName?: string
+  }>({})
 
   const handleAuth = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
     setMessage(null)
+    setValidationErrors({})
 
     try {
+      // Validate form data
+      if (isSignUp) {
+        const validationResult = signUpSchema.safeParse({
+          fullName,
+          email,
+          password,
+        })
+
+        if (!validationResult.success) {
+          const errors: { email?: string; password?: string; fullName?: string } =
+            {}
+          validationResult.error.errors.forEach((err) => {
+            if (err.path[0]) {
+              errors[err.path[0] as keyof typeof errors] = err.message
+            }
+          })
+          setValidationErrors(errors)
+          setLoading(false)
+          return
+        }
+      } else {
+        const validationResult = signInSchema.safeParse({
+          email,
+          password,
+        })
+
+        if (!validationResult.success) {
+          const errors: { email?: string; password?: string } = {}
+          validationResult.error.errors.forEach((err) => {
+            if (err.path[0]) {
+              errors[err.path[0] as keyof typeof errors] = err.message
+            }
+          })
+          setValidationErrors(errors)
+          setLoading(false)
+          return
+        }
+      }
+
       if (isSignUp) {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email,
@@ -109,11 +155,23 @@ function AuthPage() {
                 id="fullName"
                 type="text"
                 value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                onChange={(e) => {
+                  setFullName(e.target.value)
+                  if (validationErrors.fullName) {
+                    setValidationErrors((prev) => ({ ...prev, fullName: undefined }))
+                  }
+                }}
                 required={isSignUp}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                  validationErrors.fullName
+                    ? 'border-red-300'
+                    : 'border-gray-300'
+                }`}
                 placeholder="Enter your full name"
               />
+              {validationErrors.fullName && (
+                <p className="mt-1 text-sm text-red-600">{validationErrors.fullName}</p>
+              )}
             </div>
           )}
 
@@ -125,11 +183,21 @@ function AuthPage() {
               id="email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                if (validationErrors.email) {
+                  setValidationErrors((prev) => ({ ...prev, email: undefined }))
+                }
+              }}
               required
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                validationErrors.email ? 'border-red-300' : 'border-gray-300'
+              }`}
               placeholder="Enter your email"
             />
+            {validationErrors.email && (
+              <p className="mt-1 text-sm text-red-600">{validationErrors.email}</p>
+            )}
           </div>
 
           <div>
@@ -140,12 +208,22 @@ function AuthPage() {
               id="password"
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                if (validationErrors.password) {
+                  setValidationErrors((prev) => ({ ...prev, password: undefined }))
+                }
+              }}
               required
               minLength={6}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${
+                validationErrors.password ? 'border-red-300' : 'border-gray-300'
+              }`}
               placeholder="Enter your password"
             />
+            {validationErrors.password && (
+              <p className="mt-1 text-sm text-red-600">{validationErrors.password}</p>
+            )}
           </div>
 
           {error && (

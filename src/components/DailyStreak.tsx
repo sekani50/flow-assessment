@@ -1,11 +1,14 @@
-import { useState, useEffect } from "react";
-import { supabase } from "../lib/supabase";
-import type { Profile } from "../types/database";
-import SuccessModal from "./SuccessModal";
+import { useState } from "react";
+import {
+  useDailyClaimStatus,
+  useDailyStreak,
+  useClaimDailyReward,
+} from "../hooks/useDailyClaims";
 
 interface DailyStreakProps {
   userId: string;
   onPointsUpdate: () => Promise<void>;
+  onSuccess?: (points: number, message: string) => void;
 }
 
 interface DayInfo {
@@ -14,153 +17,30 @@ interface DayInfo {
   isClaimed: boolean;
 }
 
-function DailyStreak({ userId, onPointsUpdate }: DailyStreakProps) {
-  const [claimedToday, setClaimedToday] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [streakDays, setStreakDays] = useState(0);
+function DailyStreak({ userId, onPointsUpdate, onSuccess }: DailyStreakProps) {
   const [error, setError] = useState<string | null>(null);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
 
-  useEffect(() => {
-    checkDailyClaim();
-    fetchStreak();
-  }, [userId]);
-
-  const checkDailyClaim = async () => {
-    try {
-      const today = new Date().toISOString().split("T")[0];
-
-      const { data, error: fetchError } = await supabase
-        .from("daily_claims")
-        .select("*")
-        .eq("user_id", userId)
-        .eq("claim_date", today)
-        .single();
-
-      if (fetchError && fetchError.code !== "PGRST116") {
-        // PGRST116 means no rows returned, which is fine
-        throw fetchError;
-      }
-
-      setClaimedToday(!!data);
-    } catch (err) {
-      console.error("Error checking daily claim:", err);
-    }
-  };
-
-  const fetchStreak = async () => {
-    try {
-      const { data, error: fetchError } = await supabase
-        .from("daily_claims")
-        .select("claim_date")
-        .eq("user_id", userId)
-        .order("claim_date", { ascending: false });
-
-      if (fetchError) throw fetchError;
-
-      // Calculate consecutive days
-      if (data && data.length > 0) {
-        let streak = 0;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        for (let i = 0; i < data.length; i++) {
-          const claim = data[i] as { claim_date: string };
-          const claimDate = new Date(claim.claim_date + "T00:00:00");
-          const expectedDate = new Date(today);
-          expectedDate.setDate(today.getDate() - i);
-
-          if (
-            claimDate.getTime() === expectedDate.getTime() ||
-            (i === 0 && claimDate.getTime() === today.getTime())
-          ) {
-            streak++;
-          } else {
-            break;
-          }
-        }
-
-        setStreakDays(streak);
-      }
-    } catch (err) {
-      console.error("Error fetching streak:", err);
-    }
-  };
+  const { data: claimedToday = false } = useDailyClaimStatus(userId);
+  const { data: streakDays = 0 } = useDailyStreak(userId);
+  const claimDailyMutation = useClaimDailyReward();
 
   const handleClaimDaily = async () => {
-    try {
-      setLoading(true);
-      setError(null);
+    setError(null);
 
-      const today = new Date().toISOString().split("T")[0];
-
-      // Check if already claimed today
-      const { data: existingClaim } = await supabase
-        .from("daily_claims")
-        .select("*")
-        .eq("user_id", userId)
-        .eq("claim_date", today)
-        .single();
-
-      if (existingClaim) {
-        setError("You have already claimed your daily reward today!");
-        return;
+    claimDailyMutation.mutate(
+      { userId },
+      {
+        onSuccess: () => {
+          onPointsUpdate();
+          if (onSuccess) {
+            onSuccess(5, "You've claimed your daily points! Come back tomorrow for more!");
+          }
+        },
+        onError: (err) => {
+          setError(err instanceof Error ? err.message : "An error occurred");
+        },
       }
-
-      // Insert daily claim
-      const { error: claimError } = await supabase.from("daily_claims").insert({
-        user_id: userId,
-        claim_date: today,
-        points_earned: 5,
-      } as never);
-
-      if (claimError) throw claimError;
-
-      // Add transaction
-      const { error: transactionError } = await supabase
-        .from("point_transactions")
-        .insert({
-          user_id: userId,
-          points: 5,
-          transaction_type: "daily_reward",
-          description: "Daily check-in reward",
-        } as never);
-
-      if (transactionError) throw transactionError;
-
-      // Update profile points
-      const { error: updateError } = await supabase.rpc("increment_points", {
-        user_id_param: userId,
-        points_to_add: 5,
-      } as never);
-
-      // If RPC doesn't exist, use update instead
-      if (updateError) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("points")
-          .eq("id", userId)
-          .single();
-
-        if (profile) {
-          const profileData = profile as Profile;
-          await supabase
-            .from("profiles")
-            .update({ points: (profileData.points || 0) + 5 } as never)
-            .eq("id", userId);
-        }
-      }
-
-      setClaimedToday(true);
-      await fetchStreak();
-      onPointsUpdate();
-      setShowSuccessModal(true);
-    } catch (err) {
-      console.error("Error claiming daily reward:", err);
-      setError(err instanceof Error ? err.message : "An error occurred");
-    } finally {
-      setLoading(false);
-    }
+    );
   };
 
   const getDaysOfWeek = (): DayInfo[] => {
@@ -226,14 +106,14 @@ function DailyStreak({ userId, onPointsUpdate }: DailyStreakProps) {
         )}
         <button
           onClick={handleClaimDaily}
-          disabled={claimedToday || loading}
+          disabled={claimedToday || claimDailyMutation.isPending}
           className={`w-full py-3 px-4 rounded-3xl font-semibold transition-colors ${
             claimedToday
               ? "bg-gray-200 text-gray-500 cursor-not-allowed"
               : "bg-purple-600 text-white hover:bg-purple-700"
-          } ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
+          } ${claimDailyMutation.isPending ? "opacity-50 cursor-not-allowed" : ""}`}
         >
-          {loading ? (
+          {claimDailyMutation.isPending ? (
             "Processing..."
           ) : claimedToday ? (
             <>
@@ -257,13 +137,6 @@ function DailyStreak({ userId, onPointsUpdate }: DailyStreakProps) {
           )}
         </button>
       </div>
-
-      <SuccessModal
-        isOpen={showSuccessModal}
-        onClose={() => setShowSuccessModal(false)}
-        points={5}
-        message="You've claimed your daily points! Come back tomorrow for more!"
-      />
     </div>
   );
 }
